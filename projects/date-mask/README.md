@@ -1,24 +1,62 @@
-# DateMask
+# DateMask Library
 
-This library was generated with [Angular CLI](https://github.com/angular/angular-cli) version 17.3.0.
+## Purpose
 
-## Code scaffolding
+`date-mask` adds a tiny standalone Angular directive that formats and validates text inputs in `DD-MM-YYYY` format while the user types.
 
-Run `ng generate component component-name --project dateMask` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module --project dateMask`.
-> Note: Don't forget to add `--project dateMask` or else it will be added to the default project in your `angular.json` file. 
+## Features
 
-## Build
+- Auto-format typed or pasted input to `DD-MM-YYYY`.
+- Handles insertion, replacement, and separator deletion without jumping caret unexpectedly.
+- Validates completed dates and keeps invalid completed values in the field.
+- Integrates with Angular forms through browser-native validation (`setCustomValidity`).
+- Accepts years from `1900` to `2099`.
 
-Run `ng build dateMask` to build the project. The build artifacts will be stored in the `dist/` directory.
+## Install
 
-## Publishing
+- Install with your package manager, then import and use the directive.
+- Add `DateMaskDirective` in imports where the host input is declared.
 
-After building your library with `ng build dateMask`, go to the dist folder `cd dist/date-mask` and run `npm publish`.
+```bash
+npm install date-mask
+```
 
-## Running unit tests
+## Usage
 
-Run `ng test dateMask` to execute the unit tests via [Karma](https://karma-runner.github.io).
+```ts
+import { DateMaskDirective } from 'date-mask';
 
-## Further help
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [DateMaskDirective],
+  template: `<input type="text" dateMask />`
+})
+```
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+## Project commands
+
+- `ng build dateMask` — build library assets into `dist/`.
+- `ng test dateMask` — run tests for the library spec files.
+
+## Validation behavior
+
+- Incomplete values are not considered errors while editing.
+- Fully completed dates are parsed with calendar checks:
+  - invalid dates stay visible to the user (for example `31-02-2025`);
+  - the input receives a custom validation error.
+
+## Limits and known trade-offs
+
+- Only `DD-MM-YYYY` format is supported.
+- Year range is `1900` to `2099` by design.
+- This directive focuses on numeric input formatting and does not include locale-specific date parsing.
+
+## What was verified
+
+- Focused tests were added for:
+  - continuous typing,
+  - pasted separators,
+  - replacing selected text,
+  - separator deletion,
+  - leap-year validity checks.

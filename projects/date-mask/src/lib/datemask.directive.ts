@@ -5,56 +5,82 @@ import { Directive, HostListener } from '@angular/core';
   standalone: true
 })
 export class DateMaskDirective {
-  @HostListener('keyup', ['$event']) public onKeyup(e: KeyboardEvent): void {
-    // Get cursor position and input value
-    let inputValue = (e.target as HTMLInputElement).value;
-    let cursorPosition = inputValue.length;
+  private static readonly COMPLETE_DATE_LENGTH = 10;
+  private static readonly MAX_DIGITS = 8;
+  private static readonly MIN_YEAR = 1900;
+  private static readonly MAX_YEAR = 2099;
 
-    // Define date format and regex (regular expression)
-    const dateFormat = 'DD-MM-YYYY';
-    const dateRegex = /^(0[1-9]|[12][0-9]|3[01])[-](0[1-9]|1[012])[-](19|20)\d\d$/;
+  @HostListener('input', ['$event']) public onInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const rawValue = input.value;
+    const cursorEnd = input.selectionEnd ?? rawValue.length;
+    const digitsBeforeCursor = this.countDigits(rawValue.slice(0, cursorEnd));
+    const digitsOnly = this.extractDigits(rawValue);
 
-    if (e.key === 'Backspace' && [2, 5].includes(cursorPosition)) {
-      inputValue = inputValue.substring(0, cursorPosition - 1) + inputValue.substring(cursorPosition);
-      cursorPosition--;
+    const maskedValue = this.maskValue(digitsOnly);
+    input.value = maskedValue;
+    input.setCustomValidity(this.getValidationMessage(maskedValue));
+    input.setSelectionRange(this.getCursorFromDigits(digitsBeforeCursor), this.getCursorFromDigits(digitsBeforeCursor));
+  }
+
+  private countDigits(value: string): number {
+    return value.replace(/\D/g, '').length;
+  }
+
+  private extractDigits(value: string): string {
+    return value.replace(/\D/g, '').slice(0, DateMaskDirective.MAX_DIGITS);
+  }
+
+  private maskValue(digits: string): string {
+    const day = digits.slice(0, 2);
+    const month = digits.slice(2, 4);
+    const year = digits.slice(4, 8);
+
+    if (digits.length <= 2) {
+      return day;
     }
 
-    // Remove non-digit characters from input value
-    const dateMask = inputValue.replace(/\D/g, '');
-
-    // Format date mask with dashes
-    let mask = '';
-    for (let i = 0; i < dateMask.length; i++) {
-      mask += dateMask[i];
-      if ([1, 3].includes(i)) {
-        mask += '-';
-        // Update the cursor position if a dash is added
-        cursorPosition === i + 1 ? cursorPosition++ : null;
-      }
-      // Break the loop to prevent adding more dashes
-      if (i === dateFormat.length - 3) {
-        break;
-      }
+    if (digits.length <= 4) {
+      return `${day}-${month}`;
     }
 
-    // Validate date mask with regex and Date object
-    if (mask.length === dateFormat.length) {
-      if (dateRegex.test(mask)) {
-        const [dd, mm, yyyy] = mask.split('-');
-        const date = new Date(`${mm}/${dd}/${yyyy}`);
-        const month = ('0' + (date.getMonth() + 1)).slice(-2);
-        const day = ('0' + date.getDate()).slice(-2);
-        const year = date.getFullYear();
-        if (mask !== day + '-' + month + '-' + year) {
-          mask = '';
-        }
-      } else {
-        // If mask doesn't match regex, set mask to empty string
-        mask = '';
-      }
+    return `${day}-${month}-${year}`;
+  }
+
+  private getCursorFromDigits(digits: number): number {
+    let maskedCursor = digits;
+
+    if (digits > 2) {
+      maskedCursor++;
     }
 
-    // Set input value to mask
-    (e.target as HTMLInputElement).value = mask;
+    if (digits > 4) {
+      maskedCursor++;
+    }
+
+    return Math.min(maskedCursor, DateMaskDirective.COMPLETE_DATE_LENGTH);
+  }
+
+  private getValidationMessage(value: string): string {
+    if (value.length !== DateMaskDirective.COMPLETE_DATE_LENGTH) {
+      return '';
+    }
+
+    if (!/^\d{2}-\d{2}-\d{4}$/.test(value)) {
+      return 'Date must use DD-MM-YYYY format.';
+    }
+
+    const [dayText, monthText, yearText] = value.split('-');
+    const day = Number(dayText);
+    const month = Number(monthText);
+    const year = Number(yearText);
+
+    if (year < DateMaskDirective.MIN_YEAR || year > DateMaskDirective.MAX_YEAR) {
+      return `Year must be between ${DateMaskDirective.MIN_YEAR} and ${DateMaskDirective.MAX_YEAR}.`;
+    }
+
+    const parsed = new Date(year, month - 1, day);
+    const parsedValue = `${String(parsed.getDate()).padStart(2, '0')}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${parsed.getFullYear()}`;
+    return parsedValue === value ? '' : 'Date is not a valid calendar date.';
   }
 }
